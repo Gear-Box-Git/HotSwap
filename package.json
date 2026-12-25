@@ -1,0 +1,13 @@
+{
+  "name": "hotswap",
+  "version": "0.1.0",
+  "description": "A 1v1 top-down duel where the players trade bodies every 10 seconds.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test test/*.test.js",
+    "balance": "node tools/balance.mjs"
+  },
+  "engines": { "node": ">=20" }
+}
