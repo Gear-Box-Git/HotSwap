@@ -50,6 +50,19 @@ and bullets are last tick's position, for interpolation with `alpha` in 0..1.
 - Input object: `{ mx, my, aim, fire, dash, mine }`; move is -1..1, aim is radians
   (NaN keeps the current aim), buttons are held state (the sim finds the edges).
 
+## LAN play
+The desktop app (`app/`, Go) serves the files embedded by `assets.go` to its own
+window on localhost. Hosting also opens a second port for one guest and answers
+UDP searches; nothing listens on the network otherwise.
+- The host's page runs the only sim and sends the whole state every tick
+  (`src/lan.js`). The guest sends inputs and plays states back one per tick, with
+  a cushion that grows and shrinks with the network. No prediction: on a LAN the
+  delay is a few hundredths of a second at most.
+- Pages only talk to their own app, which proxies a guest to the host and refuses
+  addresses outside private networks. Requests from other websites are refused.
+- Both sides must run the same build, checked by a hash of the game files.
+- The app quits when its last window has been closed for 8 seconds.
+
 It must run from a static host in a sandboxed iframe: relative paths only, no
 fetch to other hosts, no alert/confirm, storage wrapped in try/catch, audio only
 after a user gesture.

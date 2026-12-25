@@ -9,6 +9,8 @@
   color-scheme: light;
 }
 *, *::before, *::after { box-sizing: border-box; }
+@font-face { font-family: "Rubik"; src: url("./fonts/rubik.woff2") format("woff2"); font-weight: 500 700; font-display: swap; }
+@font-face { font-family: "Rubik Mono One"; src: url("./fonts/rubik-mono-one.woff2") format("woff2"); font-display: swap; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; }
 body {
@@ -253,3 +255,19 @@ kbd {
 
 [data-motion="reduced"] .card[open] { animation: none; }
 [data-motion="reduced"] :is(.button, #tip, #tip.on, input) { transition: none; }
+
+/* ---- LAN ---- */
+#lan [data-view] { display: none; }
+#lan[data-view="choose"] [data-view="choose"], #lan[data-view="host"] [data-view="host"],
+#lan[data-view="join"] [data-view="join"], #lan[data-view="visit"] [data-view="visit"] { display: block; }
+#lan .note { margin: 0 0 12px; }
+#lan-status { padding: 10px 14px; border: 3px solid var(--ink); border-radius: 10px; background: var(--yellow); font-weight: 700; }
+.stack.flat { padding: 0 6px 10px 0; }
+.stack.flat:empty { display: none; }
+.lan-wait { margin: 0 0 10px; font-weight: 700; font-size: 20px; }
+#lan-address { margin: 0 0 12px; padding: 12px 14px; border: 4px solid var(--ink); border-radius: 12px; background: var(--ice); font: 700 clamp(17px, 5vw, 22px)/1.2 var(--text); overflow-wrap: anywhere; user-select: all; }
+#lan-form { margin-top: 6px; }
+#lan-form label { display: block; margin-bottom: 8px; font-weight: 700; }
+#lan-form .field { display: flex; gap: 12px; padding: 0 6px 8px 0; }
+#lan-peer { flex: 1; min-width: 0; height: 48px; padding: 0 12px; border: 4px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); font: 500 17px var(--text); }
+#lan-form .button { width: auto; }

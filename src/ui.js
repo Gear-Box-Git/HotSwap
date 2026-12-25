@@ -13,7 +13,7 @@ const DIR = {
 export function createUI({ settings, onChange, actions, sound }) {
   const root = document.documentElement;
   const logo = createLogo($('logo'));
-  const dialogs = ['howto', 'settings', 'versus', 'paused', 'over'].map($);
+  const dialogs = ['howto', 'settings', 'versus', 'lan', 'paused', 'over'].map($);
   const stack = []; // open dialogs, topmost last
   let screen = 'title';
   let guardUntil = 0;
@@ -67,6 +67,7 @@ export function createUI({ settings, onChange, actions, sound }) {
     const what = b.dataset.do;
     sound(what === 'back' || what === 'menu' ? 'back' : 'select');
     if (what === 'howto' || what === 'settings' || what === 'versus') open(what);
+    else if (what === 'lan') { actions.lan(); open('lan'); }
     else if (what === 'back') close();
     else actions[what]?.();
   });
@@ -169,7 +170,8 @@ export function createUI({ settings, onChange, actions, sound }) {
   }
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || !scope()) return;
-    const dir = DIR[e.code];
+    const typing = e.target.type === 'text';
+    const dir = typing && !/^Arrow(Up|Down)$/.test(e.code) ? null : DIR[e.code];
     if (dir) { e.preventDefault(); navigate(dir); }
     else if (e.code === 'Enter' && document.activeElement?.type === 'radio') { e.preventDefault(); actions.solo(); }
   });
@@ -207,10 +209,54 @@ export function createUI({ settings, onChange, actions, sound }) {
   }
   for (const t of ['pointerdown', 'keydown']) document.addEventListener(t, () => { delete root.dataset.pad; }, true);
 
+  // ---- LAN dialog ----
+  $('lan-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const peer = $('lan-peer').value.trim();
+    if (peer) { sound('select'); actions.lanConnect(peer); } else $('lan-peer').focus();
+  });
+  $('lan').addEventListener('close', () => actions.lanClosed());
+  const lan = {
+    enable(role) {
+      const b = $('lan-button');
+      b.hidden = !role;
+      if (role === 'visitor') b.textContent = 'Join the LAN game';
+    },
+    /** view: choose | host | join | visit. status is a line on top, for news and errors. */
+    show(view, status = '') {
+      $('lan').dataset.view = view;
+      lan.status(status);
+      if ($('lan').open) focusFirst($('lan').querySelector(`.scroll [data-view="${view}"] button`) ? $('lan').querySelector(`.scroll [data-view="${view}"]`) : $('lan'));
+      else if (screen === 'title') open('lan');
+    },
+    status(text) { $('lan-status').textContent = text; $('lan-status').hidden = !text; },
+    hosting({ addresses, port }) {
+      const urls = addresses.map((a) => `http://${a}:${port}`);
+      $('lan-address').textContent = urls[0] ?? 'No network found. Connect to one and try again.';
+      $('lan-others').hidden = urls.length < 2;
+      $('lan-others').textContent = `If that one does not open: ${urls.slice(1).join(' or ')}`;
+    },
+    /** games: null while the first search runs. */
+    games(list) {
+      $('lan-searching').textContent = !list ? 'Looking for games on this network' : list.length ? 'Games on this network' : 'No games found yet. Still looking.';
+      const box = $('lan-found'), key = JSON.stringify(list ?? []);
+      if (box.dataset.key === key) return;
+      box.dataset.key = key;
+      box.replaceChildren(...(list ?? []).map((g) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'button primary'; b.disabled = !g.same;
+        b.textContent = g.same ? `Join ${g.name}` : `${g.name} (different version)`;
+        b.addEventListener('click', () => { sound('select'); actions.lanConnect(g.address); });
+        return b;
+      }));
+    },
+  };
+
   // ---- content ----
   let tipShown = null;
   return {
-    show, back, pollPads, syncSettings,
+    show, back, pollPads, syncSettings, lan,
+    setPause({ title, restart }) { $('paused-title').textContent = title; $('restart').hidden = !restart; },
     get topDialog() { return top()?.id ?? null; },
     get screen() { return screen === 'title' && top() ? top().id : screen; },
     tick(dt, reduced) { if (screen === 'title') logo.tick(dt, reduced); },
@@ -236,7 +282,7 @@ export function createUI({ settings, onChange, actions, sound }) {
       const over = $('over');
       over.dataset.winner = winner;
       const solo = humans.length === 1;
-      $('over-title').textContent = solo ? (winner === humans[0] ? 'You win' : 'Computer wins') : `${names[winner]} wins`;
+      $('over-title').textContent = solo ? (winner === humans[0] ? 'You win' : `${names[winner]} wins`) : `${names[winner]} wins`;
       $('over-score').innerHTML = `<span class="p0">${score[0]}</span><span class="to">to</span><span class="p1">${score[1]}</span>`;
       const next = solo && winner === humans[0] && { easy: 'normal', normal: 'hard' }[level];
       $('over-next').hidden = !next;

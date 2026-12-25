@@ -9,7 +9,24 @@ opponent into the middle of your trap.
 
 ![The two pilots crossing into each other's bodies, one of them headed for a mine trap](docs/swap.jpg)
 
-## Play
+## Play on Windows, alone or over your network
+
+`HotSwap.exe` is the whole game in one file, with nothing to install. It opens
+in its own window using Microsoft Edge, which Windows 10 and 11 include.
+
+For a LAN match, one player chooses **LAN game**, then **Host a game**. The other
+chooses **Join a game** and picks it from the list, or types the address shown on
+the host's screen. A phone or any browser on the same network can join too, by
+opening that address. If Windows asks about the firewall, the host should allow
+private networks.
+
+The file is not code-signed, so Windows may show a "Windows protected your PC"
+notice the first time. Choose **More info**, then **Run anyway**.
+
+To build it yourself, on any system with Go: `tools/build-exe.sh`. The result is
+`dist/HotSwap.exe`. The `test` workflow on GitHub also attaches a fresh build to each run.
+
+## Play in a browser
 
 ```
 npm start
@@ -44,7 +61,7 @@ module scripts there.
 
 ## Work on it
 
-- `npm test` runs the tests.
+- `npm test` runs the game's tests, and `go test ./...` the desktop app's.
 - `npm run balance` plays hundreds of computer matches and prints win rates,
   round lengths and lead changes. `npm run balance -- 40 GUN.damage=6` tries a
   number without editing it.

@@ -8,9 +8,8 @@
 <meta name="theme-color" content="#2a0f14">
 <meta name="description" content="A one-on-one arena duel where the players trade bodies every 10 seconds.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23b5402c'/%3E%3Cg stroke='%232a0f14' stroke-width='5' stroke-linejoin='round'%3E%3Ccircle cx='23' cy='24' r='14' fill='%23ffe066'/%3E%3Cpath d='M42 23l17 17-17 17-17-17z' fill='%237fe3ff'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik+Mono+One&amp;family=Rubik:wght@500;700&amp;display=swap">
+<link rel="preload" href="./fonts/rubik.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/rubik-mono-one.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -39,6 +38,7 @@
       </fieldset>
     </div>
     <button class="button second" type="button" data-do="versus">2 players on this device</button>
+    <button class="button second" type="button" data-do="lan" id="lan-button" hidden>LAN game</button>
     <div class="pair">
       <button class="button quiet" type="button" data-do="howto">How to play</button>
       <button class="button quiet" type="button" data-do="settings">Settings</button>
@@ -131,11 +131,46 @@
   </footer>
 </dialog>
 
+<dialog id="lan" class="card" aria-labelledby="lan-title">
+  <header><h2 id="lan-title">LAN game</h2></header>
+  <div class="scroll">
+    <p class="note" id="lan-status" role="status" hidden></p>
+    <div data-view="choose">
+      <p class="note">Two players, each on their own PC, on the same network.</p>
+      <div class="stack flat">
+        <button class="button primary" type="button" data-do="lanHost">Host a game</button>
+        <button class="button second" type="button" data-do="lanJoin">Join a game</button>
+      </div>
+    </div>
+    <div data-view="host">
+      <p class="lan-wait">Waiting for the other player</p>
+      <p class="note">On their PC: open Hot Swap, choose LAN game, then Join a game.</p>
+      <p class="note">No app on theirs? Any browser on this network works, phones too. Open:</p>
+      <p id="lan-address"></p>
+      <p class="note" id="lan-others" hidden></p>
+      <p class="note">If Windows asks about the firewall, allow private networks.</p>
+    </div>
+    <div data-view="join">
+      <p class="note" id="lan-searching" role="status"></p>
+      <div class="stack flat" id="lan-found"></div>
+      <form id="lan-form">
+        <label for="lan-peer">Or type the address shown on the host’s screen</label>
+        <div class="field"><input id="lan-peer" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="192.168.1.20" maxlength="40"><button class="button quiet" type="submit">Join</button></div>
+      </form>
+    </div>
+    <div data-view="visit">
+      <p class="note">The host is waiting on the other screen.</p>
+      <div class="stack flat"><button class="button primary" type="button" data-do="lanVisit">Join the game</button></div>
+    </div>
+  </div>
+  <footer><button class="button quiet" type="button" data-do="back">Cancel</button></footer>
+</dialog>
+
 <dialog id="paused" class="card" aria-labelledby="paused-title">
   <header><h2 id="paused-title">Paused</h2></header>
   <div class="stack">
     <button class="button primary" type="button" data-do="resume" data-first>Resume</button>
-    <button class="button quiet" type="button" data-do="rematch">Restart match</button>
+    <button class="button quiet" type="button" data-do="rematch" id="restart">Restart match</button>
     <div class="pair">
       <button class="button quiet" type="button" data-do="howto">How to play</button>
       <button class="button quiet" type="button" data-do="settings">Settings</button>

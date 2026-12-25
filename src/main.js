@@ -4,7 +4,8 @@ import { createMatch, step } from './sim.js';
 import { createBot } from './bot.js';
 import { createRenderer } from './render.js';
 import { createAudio } from './audio.js';
-import { createInput } from './input.js';
+import { bufferFreeze, createInput } from './input.js';
+import * as net from './lan.js';
 import { createTips } from './tips.js';
 import { createUI } from './ui.js';
 import { loadSettings, saveSettings } from './ui-store.js';
@@ -39,8 +40,9 @@ const ui = createUI({
   actions: {
     solo: () => start('solo', settings.level),
     duel: () => start('versus'),
-    rematch: () => start(match.mode, match.level),
-    menu: toMenu, pause, resume,
+    rematch: () => (match.mode === 'lan' ? againLan() : start(match.mode, match.level)),
+    lan: openLan, lanHost: hostLan, lanJoin: searchLan, lanVisit: () => connectLan(), lanConnect: connectLan, lanClosed,
+    menu: toMenu, pause: () => pause(), resume: () => resume(),
   },
 });
 
@@ -65,13 +67,16 @@ function startDemo() {
 }
 
 function start(mode = 'solo', level = settings.level) {
-  const solo = mode !== 'versus';
-  newMatch(solo
-    ? { mode: 'solo', level, humans: [0], names: ['You', 'Computer'] }
-    : { mode: 'versus', humans: [0, 1], names: ['Player 1', 'Player 2'] });
+  if (mode === 'versus') newMatch({ mode, humans: [0, 1], names: ['Player 1', 'Player 2'] });
+  else newMatch({ mode: 'solo', level, humans: [0], names: ['You', 'Computer'] });
+  begin();
+}
+
+/** Bring the current match on screen, whoever set it up. */
+function begin() {
   tips.clear();
   ui.show('playing');
-  input.setMode(solo ? 'solo' : 'versus');
+  input.setMode(match.mode === 'versus' ? 'versus' : 'solo');
   input.setActive(true);
   canvas.focus({ preventScroll: true });
   audio.unlock();
@@ -79,15 +84,20 @@ function start(mode = 'solo', level = settings.level) {
   renderer.resize();
 }
 
-function pause() {
+function pause({ remote = false } = {}) {
   if (ui.screen !== 'playing' || match.state.phase === 'matchOver') return;
+  const online = match.mode === 'lan';
+  if (online && !remote) link.send({ t: 'pause', on: true });
+  ui.setPause({ title: remote ? 'The other player paused' : 'Paused', restart: !online });
   ui.show('paused');
   input.setActive(false);
   audio.setPaused(true);
   audio.ui('pause');
 }
 
-function resume() {
+function resume({ remote = false } = {}) {
+  if (match.mode === 'lan' && !remote) link.send({ t: 'pause', on: false });
+  // The other player can resume while our Settings lie on top of the pause menu.
   if (ui.screen !== 'paused') return;
   ui.show('playing');
   input.setActive(true);
@@ -97,6 +107,7 @@ function resume() {
 }
 
 function toMenu() {
+  leaveLan();
   input.setActive(false);
   ui.setTip(null);
   startDemo();
@@ -113,17 +124,143 @@ function finish() {
 }
 
 function tick() {
-  const { state, brains, humans, demo } = match;
+  if (match.mode === 'lan' && !link.host) { guestTick(); return; }
+  const { state, brains } = match;
   step(state, brains.map((bot, pilot) => (bot ? bot.think(state) : input.read(state, pilot))));
+  if (match.mode === 'lan') link.send(net.packState(state, match.number));
+  present();
+}
+
+/** Show and sound what this tick's state brought. */
+function present() {
+  const { state, humans, demo } = match;
   const { events } = state;
   if (events.length) {
     renderer.onEvents(state, events);
     if (!demo) audio.onEvents(state, events, { humans });
   }
-  if (match.mode === 'solo') {
-    const tip = settings.tips ? tips.update(state, events, DT, { pilot: 0, device: input.device }) : null;
+  if (humans.length === 1) {
+    const tip = settings.tips ? tips.update(state, events, DT, { pilot: humans[0], device: input.device }) : null;
     ui.setTip(state.phase === 'roundOver' || state.phase === 'matchOver' ? null : tip);
   }
+}
+
+// ---- LAN ---------------------------------------------------------------------
+const role = net.lanRole();
+let link = null;       // the connection, from the first knock to leaving
+let playback = null;   // guest: states received and not yet shown
+let searching = 0;     // which search is current; an old one stops when this moves on
+let lanMatches = 0;
+
+function openLan() { ui.lan.show(role === 'visitor' ? 'visit' : 'choose'); }
+
+function leaveLan() {
+  searching += 1;
+  if (!link) return;
+  const wasHost = link.host;
+  link.leave();
+  link = null;
+  if (wasHost) net.closeHost();
+}
+
+function lanClosed() { if (match.mode !== 'lan') leaveLan(); }
+
+async function hostLan() {
+  leaveLan();
+  const mine = searching;
+  ui.lan.show('host');
+  try {
+    const info = await net.openHost();
+    if (mine !== searching) { net.closeHost(); return; }
+    ui.lan.hosting(info);
+    connect({ host: true });
+  } catch { if (mine === searching) ui.lan.show('choose', 'Could not open a game on this PC. Another program may be using its port.'); }
+}
+
+async function searchLan() {
+  leaveLan();
+  const mine = searching;
+  ui.lan.games(null);
+  ui.lan.show('join');
+  while (mine === searching) {
+    let list = [];
+    try { list = await net.findGames(); } catch { /* try again */ }
+    if (mine !== searching) return;
+    ui.lan.games(list);
+    await new Promise((r) => setTimeout(r, 1200));
+  }
+}
+
+function connectLan(peer) {
+  leaveLan();
+  ui.lan.status('Connecting');
+  connect({ host: false, peer });
+}
+
+function connect({ host, peer }) {
+  const me = net.createLink({
+    host, peer,
+    on: {
+      ready() { if (link === me && host) startLan(); },
+      message(msg) { if (link === me) heard(msg); },
+      closed(why) {
+        if (link !== me) return;
+        const wasPlaying = match.mode === 'lan';
+        leaveLan();
+        if (wasPlaying) toMenu();
+        ui.lan.show(role === 'visitor' ? 'visit' : 'choose', why);
+      },
+    },
+  });
+  link = me;
+}
+
+/** Host only: a fresh match, or the next one. */
+function startLan() {
+  newMatch({ mode: 'lan', humans: [0], names: ['You', 'Opponent'], number: ++lanMatches });
+  const queue = net.createInputQueue(), freeze = {};
+  match.queue = queue;
+  match.brains[1] = {
+    think(state) {
+      const i = queue.next();
+      // The guest sees the swap a moment late, so catch taps that arrive during it here.
+      return { ...i, dash: bufferFreeze(freeze, 'dash', i.dash, state.phase), mine: bufferFreeze(freeze, 'mine', i.mine, state.phase) };
+    },
+  };
+  begin();
+}
+
+function againLan() { if (link?.host) startLan(); else link?.send({ t: 'again' }); }
+
+function heard(msg) {
+  if (msg.t === 'pause') {
+    if (!msg.on) resume({ remote: true });
+    else if (ui.screen === 'playing' && match.mode === 'lan' && match.state.phase !== 'matchOver') pause({ remote: true });
+    else if (match.mode !== 'lan' || match.state.phase === 'matchOver') link.send({ t: 'pause', on: false });
+  } else if (link.host) {
+    if (msg.t === 'input') match.queue?.push(net.unpackInput(msg));
+    else if (msg.t === 'again' && match.state.phase === 'matchOver') startLan();
+  } else if (msg.t === 'state' && msg.s) {
+    if (match.mode !== 'lan' || match.number !== msg.match) {
+      match = { state: net.unpackState(null, msg), brains: [], doneT: 0, demo: false, mode: 'lan', humans: [1], names: ['Opponent', 'You'], number: msg.match };
+      playback = net.createPlayback();
+      clock = 0;
+      begin();
+    }
+    playback.push(msg);
+  }
+}
+
+function guestTick() {
+  const { state } = match;
+  link.send(net.packInput(input.read(state, 1)));
+  const due = playback.next();
+  if (!due.length) {
+    // Nothing new: hold still rather than replay the last step.
+    for (const b of [...state.bodies, ...state.bullets]) { b.px = b.x; b.py = b.y; }
+    return;
+  }
+  for (const msg of due) { net.unpackState(state, msg); present(); }
 }
 
 let last = performance.now();
@@ -173,7 +310,7 @@ function placeTip() {
 }
 
 window.addEventListener('resize', resize);
-window.addEventListener('blur', pause);
+window.addEventListener('blur', () => { if (match.mode !== 'lan') pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 window.addEventListener('keydown', (e) => {
   if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
@@ -186,6 +323,8 @@ for (const type of ['pointerdown', 'keydown', 'touchend']) {
 }
 systemMotion.addEventListener?.('change', applySettings);
 
+ui.lan.enable(role);
+if (role === 'app') net.holdWindow();
 if (coarse.matches) input.preferTouch();
 applySettings();
 startDemo();
