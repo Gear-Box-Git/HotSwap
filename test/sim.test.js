@@ -130,3 +130,37 @@ test('the same inputs give the same match', () => {
   };
   assert.equal(run(), run());
 });
+
+test('a dash pressed on the swap tick lands on the first live tick', () => {
+  const s = live();
+  s.swapT = 1e-10;
+  const held = [inp({ dash: true, mx: 1 }), NO_INPUT];
+  step(s, held);
+  assert.equal(s.phase, 'swapping');
+  until(s, (x) => x.events.some((e) => e.type === 'dash'), held, 60);
+  assert.equal(s.events.find((e) => e.type === 'dash').pilot, 0);
+});
+
+test('a trap can be walked out of without a dash, by someone quick', () => {
+  const run = (delay) => {
+    const s = live();
+    s.swapT = 0.7;
+    step(s, [inp({ mine: true }), NO_INPUT]);
+    until(s, (x) => x.events.some((e) => e.type === 'swapEnd'));
+    for (let i = 0; i < 60; i++) step(s, [NO_INPUT, i < delay ? NO_INPUT : inp({ my: 1 })]);
+    return bodyOf(s, 1).hp;
+  };
+  assert.equal(run(0), BODY.hp);
+  assert.equal(run(18), BODY.hp - MINE.damage);
+});
+
+test('a mine that is still arming can be shot', () => {
+  const s = live();
+  place(s.bodies[0], 100, 100); place(s.bodies[1], 220, 100);
+  s.pilots[1].fireCd = 1;
+  step(s, [NO_INPUT, inp({ mine: true, aim: Math.PI })]);
+  place(s.bodies[1], 220, 250);
+  step(s, [inp({ fire: true }), NO_INPUT]);
+  until(s, (x) => x.events.some((e) => e.type === 'explosion'), idle, 20);
+  assert.equal(s.mines.length, 0);
+});

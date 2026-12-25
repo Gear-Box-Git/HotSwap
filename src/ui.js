@@ -73,10 +73,23 @@ export function createUI({ settings, onChange, actions, sound }) {
   for (const d of dialogs) {
     d.addEventListener('cancel', (e) => { e.preventDefault(); back(); });
     // Click on the backdrop closes the small, harmless dialogs.
-    d.addEventListener('pointerdown', (e) => {
-      if (e.target === d && ['howto', 'settings', 'versus'].includes(d.id)) back();
+    // It waits for the click, or that click would land on whatever is underneath.
+    let began = false;
+    d.addEventListener('pointerdown', (e) => { began = e.target === d; });
+    d.addEventListener('click', (e) => {
+      if (began && e.target === d && ['howto', 'settings', 'versus'].includes(d.id)) back();
+    });
+    // Browsers force a dialog shut on a second Esc, whatever cancel says.
+    d.addEventListener('close', () => {
+      if (d.open || !stack.includes(d)) return;
+      if (d.id === 'over' || d.id === 'paused') { d.showModal(); focusFirst(d); } else stack.splice(stack.indexOf(d), 1);
     });
   }
+
+  // Holding Esc must not pause and resume in one go.
+  window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && e.repeat) e.preventDefault(); }, true);
+  // With one thumb on a stick a second touch makes no click, so act on the touch itself.
+  $('pause').addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') actions.pause(); });
 
   // ---- settings ----
   const fields = { sfx: $('set-sfx'), music: $('set-music'), shake: $('set-shake'), reducedMotion: $('set-motion'), tips: $('set-tips') };
@@ -198,6 +211,7 @@ export function createUI({ settings, onChange, actions, sound }) {
   let tipShown = null;
   return {
     show, back, pollPads, syncSettings,
+    get topDialog() { return top()?.id ?? null; },
     get screen() { return screen === 'title' && top() ? top().id : screen; },
     tick(dt, reduced) { if (screen === 'title') logo.tick(dt, reduced); },
     setPadCount(n) {
@@ -218,12 +232,15 @@ export function createUI({ settings, onChange, actions, sound }) {
       box.style.left = `${x}px`; box.style.top = `min(${y}px, 100% - 18px)`;
       box.style.fontSize = `${Math.max(12.5, Math.min(60, 18 * scale)).toFixed(1)}px`;
     },
-    result({ names, score, winner, pilots, humans }) {
+    result({ names, score, winner, pilots, humans, level }) {
       const over = $('over');
       over.dataset.winner = winner;
       const solo = humans.length === 1;
       $('over-title').textContent = solo ? (winner === humans[0] ? 'You win' : 'Computer wins') : `${names[winner]} wins`;
       $('over-score').innerHTML = `<span class="p0">${score[0]}</span><span class="to">to</span><span class="p1">${score[1]}</span>`;
+      const next = solo && winner === humans[0] && { easy: 'normal', normal: 'hard' }[level];
+      $('over-next').hidden = !next;
+      $('over-next').textContent = next ? `Too easy? Try ${next} from the main menu.` : '';
       $('over-n0').textContent = names[0];
       $('over-n1').textContent = names[1];
       const st = pilots.map((p) => p.stats);

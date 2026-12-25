@@ -44,6 +44,9 @@ export function pickTip(state, events, { seen, pilot = 0, device = 'keys' }) {
   if (fresh('plant') && armable && me.charges > 0 && !planted) {
     return tip('plant', `Drop a mine at your feet${device === 'touch' ? '' : ` (${w.mine})`}. It only hurts them`, true);
   }
+  if (fresh('burn') && !fresh('plant') && state.swapCount > 1 && armable && body.dashCd <= 0) {
+    return tip('burn', 'Dash first, then plant: they inherit the spent dash');
+  }
   if (fresh('swap') && state.swapCount === 0 && state.swapT <= 6.6 && state.swapT > 3.6) {
     return tip('swap', 'Bodies swap soon, health and all');
   }

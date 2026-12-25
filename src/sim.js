@@ -34,7 +34,7 @@ function startRound(s) {
   s.round += 1;
   s.map = MAPS[(s.mapOffset + s.round - 1) % MAPS.length];
   s.phase = 'countdown';
-  s.phaseT = RULES.countdown;
+  s.phaseT = s.phaseLen = s.round === 1 ? RULES.countdown : RULES.countdownNext;
   s.swapT = RULES.swapEvery;
   s.swapLen = RULES.swapEvery;
   s.swapCount = 0;
@@ -63,6 +63,7 @@ export const pilotOf = (s, body) => (s.pilots[0].body === body ? 0 : 1);
 
 /** Advance one tick. inputs = [pilot0Input, pilot1Input]; s.events holds what happened. */
 export function step(s, inputs) {
+  const wasFrozen = s.phase === 'swapping';
   s.events = [];
   s.tick += 1;
   for (const b of s.bodies) { b.px = b.x; b.py = b.y; }
@@ -90,8 +91,11 @@ export function step(s, inputs) {
   }
   for (const p of s.pilots) {
     const inp = inputs[p.id] ?? NO_INPUT;
-    p.dashHeld = !!inp.dash;
-    p.mineHeld = !!inp.mine;
+    // Nothing can act during the freeze, so a press made then (or on the swap
+    // tick itself) stays unspent and lands on the first live tick if still held.
+    const frozen = wasFrozen || s.phase === 'swapping';
+    p.dashHeld = !!inp.dash && (p.dashHeld || !frozen);
+    p.mineHeld = !!inp.mine && (p.mineHeld || !frozen);
   }
   return s;
 }
@@ -139,6 +143,8 @@ function swap(s) {
   for (const p of s.pilots) p.charges = Math.min(MINE.maxCharges, p.charges + MINE.chargePerSwap);
   // The new pilot gets the same warning from every mine, however it was placed.
   for (const m of s.mines) m.fuse = -1;
+  // Bodies are handed over at rest, wherever the old pilot was rushing to.
+  for (const body of s.bodies) { body.vx = body.vy = 0; body.dashT = 0; }
   s.phase = 'swapping';
   s.phaseT = RULES.swapFreeze;
   s.events.push({ type: 'swap', count: s.swapCount });
@@ -289,7 +295,7 @@ function stepBullet(s, b) {
     }
     // Shooting an enemy mine sets it off: that is how you clear one safely.
     for (const m of s.mines) {
-      if (m.arm <= 0 && m.owner !== b.owner && near(m, b, MINE.r + GUN.r)) {
+      if (m.owner !== b.owner && near(m, b, MINE.r + GUN.r)) {
         m.fuse = 0;
         s.events.push({ type: 'spark', pilot: b.owner, x: b.x, y: b.y });
         return false;
@@ -312,7 +318,7 @@ function stepMines(s) {
   const trap = [0, 0];
   for (const m of s.mines) {
     const target = bodyOf(s, 1 - m.owner);
-    if (m.arm > 0) { m.arm = Math.max(0, m.arm - DT); keep.push(m); continue; }
+    if (m.arm > 0 && m.fuse < 0) { m.arm = Math.max(0, m.arm - DT); keep.push(m); continue; }
     if (m.fuse < 0) {
       if (near(m, target, MINE.trigger)) {
         m.fuse = MINE.fuse;

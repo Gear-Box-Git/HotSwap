@@ -107,8 +107,8 @@ function toMenu() {
 function finish() {
   input.setActive(false);
   ui.setTip(null);
-  const { state, names, humans } = match;
-  ui.result({ names, humans, score: state.score, winner: state.score[0] > state.score[1] ? 0 : 1, pilots: state.pilots });
+  const { state, names, humans, level } = match;
+  ui.result({ names, humans, level, score: state.score, winner: state.score[0] > state.score[1] ? 0 : 1, pilots: state.pilots });
   ui.show('over');
 }
 
@@ -155,6 +155,7 @@ function frame(now) {
     alpha: clock / DT, dt: running ? dt : 0, humans: match.humans, names: match.names,
     reducedMotion: calm, shake: settings.shake && !calm ? 1 : 0,
   });
+  if (frame.demo !== match.demo) { frame.demo = match.demo; placeTip(); } // the arena sits differently behind the menu
   audio.update(match.demo || ui.screen === 'over' ? null : match.state, dt);
   ui.tick(dt, calm);
 }
@@ -162,6 +163,10 @@ frame.pads = -1;
 
 function resize() {
   renderer.resize();
+  placeTip();
+}
+
+function placeTip() {
   const a = renderer.worldToScreen(0, WORLD.h), b = renderer.worldToScreen(WORLD.w, WORLD.h);
   const scale = (b.x - a.x) / WORLD.w;
   ui.placeTip((a.x + b.x) / 2, a.y - 16 * scale, scale);
@@ -173,7 +178,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 window.addEventListener('keydown', (e) => {
   if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
     if (ui.screen === 'playing') { e.preventDefault(); pause(); }
-    else if (ui.screen === 'paused' && e.code === 'KeyP') resume();
+    else if (ui.topDialog === 'paused' && e.code === 'KeyP') resume();
   }
 });
 for (const type of ['pointerdown', 'keydown', 'touchend']) {

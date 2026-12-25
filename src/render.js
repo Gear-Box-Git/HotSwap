@@ -364,11 +364,24 @@ export function createRenderer(canvas) {
     }
   }
 
-  function countChip(v, n) {
-    const r = Math.max(15, 9.5 / L.scale), x = v.x + 40 + r * 0.4, y = v.y - 40 - r * 0.4;
-    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, y, r + 4, 0, TAU); ctx.fill();
-    ctx.fillStyle = HOT; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
-    text(ctx, n, x, y, r * 1.2, PAPER);
+  /** Mines under a robot are hidden by it, so say how many wait there and whose they are. */
+  function mineBadges(s) {
+    const size = Math.max(19, 11 / L.scale);
+    for (const v of views) {
+      if (!s.bodies[v.id].alive) continue;
+      for (const owner of [0, 1]) {
+        let n = 0;
+        for (const m of s.mines) if (m.owner === owner && Math.hypot(m.x - v.x, m.y - v.y) < 46) n += 1;
+        if (!n) continue;
+        const w = size * 3.2, h = size * 1.45, side = owner === 0 ? -1 : 1;
+        const x = clamp(v.x + side * (40 + w / 2), w / 2 + 34, WORLD.w - w / 2 - 34), y = v.y - 26;
+        ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
+        ctx.fillStyle = INK; ctx.fill();
+        ctx.strokeStyle = PILOT[owner].main; ctx.lineWidth = 3; ctx.stroke();
+        drawMine(ctx, { id: 0, owner, x: x - w * 0.27, y, arm: 0, fuse: -1 }, size / 34, 0, true);
+        text(ctx, `×${n}`, x + w * 0.17, y + 1, size, PILOT[owner].main);
+      }
+    }
   }
 
   function robots(s, scale, p) {
@@ -450,7 +463,7 @@ export function createRenderer(canvas) {
     for (const id of humans) {
       const v = views[s.pilots[id].body];
       let show = 0, pop = 1;
-      if (s.phase === 'countdown') { show = 1; pop = clamp((RULES.countdown - s.phaseT) / 0.25, 0, 1); }
+      if (s.phase === 'countdown') { show = 1; pop = clamp((s.phaseLen - s.phaseT) / 0.25, 0, 1); }
       else if (s.phase === 'swapping') {
         const at = opts.reducedMotion ? 0.5 : LAND;
         if (p < at) continue;
@@ -527,7 +540,7 @@ export function createRenderer(canvas) {
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, WORLD.w, WORLD.h); ctx.clip();
     if (s.phase === 'countdown') {
-      const t = RULES.countdown - s.phaseT;
+      const t = s.phaseLen - s.phaseT;
       const open = calm ? 1 : easeOut(clamp(t / 0.22, 0, 1)) * clamp(s.phaseT / 0.14, 0, 1);
       const y = 146 + (z - 1) * 40, slide = calm ? 0 : (1 - easeOut(clamp((t - 0.05) / 0.35, 0, 1)));
       band(y + 9, 142 * z, open, HOT); band(y, 142 * z, open, INK);
@@ -616,7 +629,9 @@ export function createRenderer(canvas) {
     }
     // Mines stay lit through the swap: which ones are at your new feet is the whole question.
     for (const m of s.mines) drawMineGround(ctx, m, time, calm);
-    if (warn) tether(s, 1 - left / WARN);
+    // Up close the swap marks would bury the fight, and the exchange is obvious anyway.
+    const apart = clamp((Math.hypot(views[0].x - views[1].x, views[0].y - views[1].y) - 130) / 110, 0, 1);
+    if (warn && apart > 0) { ctx.globalAlpha = apart; tether(s, 1 - left / WARN); ctx.globalAlpha = 1; }
     for (const m of s.mines) drawMine(ctx, m, robot, time, calm);
     if (!demo) aimDots(s);
     robots(s, robot, p);
@@ -624,11 +639,12 @@ export function createRenderer(canvas) {
     ctx.globalAlpha = s.phase === 'matchOver' ? 0 : s.phase === 'roundOver' ? clamp(1 - (RULES.roundOver - s.phaseT) / 0.4, 0, 1) : 1;
     if (ctx.globalAlpha > 0) bullets(s, opts.alpha);
     ctx.globalAlpha = 1;
-    if (warn) for (const v of views) { brackets(v, left); countChip(v, String(n)); }
+    if (warn) for (const v of views) { ctx.globalAlpha = apart; brackets(v, left); ctx.globalAlpha = 1; }
     fx.drawBooms(ctx, calm);
     fx.drawOver(ctx);
     fx.drawNumbers(ctx, 11 / L.scale);
     if (swapping) crossing(s, p);
+    if (s.phase === 'live' || swapping) mineBadges(s);
     if (s.phase === 'countdown' && !demo) words(s);
     youTags(s, p);
     if (s.phase !== 'countdown' && !demo) words(s);

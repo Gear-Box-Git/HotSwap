@@ -177,7 +177,7 @@ kbd {
 .stats thead th { font-weight: 700; font-size: 16px; padding-bottom: 2px; }
 .stats td { position: relative; height: 34px; padding: 0; }
 .stats td.p0 { text-align: right; } .stats td.p1 { text-align: left; }
-.stats td i { position: absolute; top: 0; bottom: 0; width: max(6px, var(--w)); border: 2px solid var(--ink); border-radius: 6px; }
+.stats td i { position: absolute; top: 0; bottom: 0; width: max(72px, var(--w)); border: 2px solid var(--ink); border-radius: 6px; }
 .stats td.p0 i { right: 0; background: var(--yellow); } .stats td.p1 i { left: 0; background: var(--ice); }
 .stats td b { position: relative; padding: 0 10px; font-weight: 500; }
 .stats td.best b { font-weight: 700; }
@@ -237,7 +237,7 @@ kbd {
   position: absolute; width: 116px; height: 116px; margin: -58px 0 0 -58px; border: 4px solid var(--ink); border-radius: 50%;
   background: rgba(255, 244, 223, .2);
 }
-.stick { opacity: .35; } .stick.held { opacity: 1; } .stick.used { opacity: 0; } /* the resting rings only teach where thumbs go */
+.stick { opacity: .35; } .stick.held { opacity: .5; } .stick.used { opacity: 0; } /* the resting rings only teach where thumbs go */
 .stick-left { left: calc(84px + var(--safe-l)); top: calc(100% - 84px - var(--safe-b)); }
 .stick-right { left: calc(100% - 184px - var(--safe-r)); top: calc(100% - 84px - var(--safe-b)); }
 .stick-knob { position: absolute; inset: 27px; border: 4px solid var(--ink); border-radius: 50%; background: var(--paper); }
@@ -247,6 +247,7 @@ kbd {
   pointer-events: auto; touch-action: none; box-shadow: 3px 4px 0 var(--ink);
 }
 .touch-button.held { transform: translate(3px, 4px); box-shadow: none; background: var(--paper); }
+.touch-button.spent { color: #6d5a55; background: linear-gradient(0deg, var(--paper) calc(100% - var(--empty)), #b9a596 0); }
 .touch-dash { bottom: calc(18px + var(--safe-b)); }
 .touch-mine { bottom: calc(106px + var(--safe-b)); }
 

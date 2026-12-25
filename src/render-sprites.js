@@ -294,7 +294,7 @@ export function drawMineGround(ctx, m, time, reduced) {
   const pal = PILOT[m.owner];
   if (m.arm > 0) return;
   if (m.fuse < 0) {
-    ctx.strokeStyle = pal.main; ctx.globalAlpha = 0.42; ctx.lineWidth = 3;
+    ctx.strokeStyle = pal.main; ctx.globalAlpha = 0.85; ctx.lineWidth = 3.5;
     ctx.setLineDash(DASH);
     ctx.lineDashOffset = reduced ? 0 : -time * 9;
     ctx.beginPath(); ctx.arc(m.x, m.y, MINE.trigger, 0, TAU); ctx.stroke();

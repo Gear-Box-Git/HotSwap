@@ -5,7 +5,7 @@ const KEY = 'hotswap.v1';
 const DEFAULTS = {
   sfx: 0.8, music: 0.5, shake: true, tips: true,
   reducedMotion: null, // null follows the system
-  level: 'normal', seen: [],
+  level: 'easy', seen: [],
 };
 
 export function loadSettings() {
@@ -16,7 +16,7 @@ export function loadSettings() {
       if (k in saved && (saved[k] === null ? k === 'reducedMotion' : DEFAULTS[k] === null
         ? typeof saved[k] === 'boolean' : typeof saved[k] === typeof DEFAULTS[k])) out[k] = saved[k];
     }
-    if (!['easy', 'normal', 'hard'].includes(out.level)) out.level = 'normal';
+    if (!['easy', 'normal', 'hard'].includes(out.level)) out.level = DEFAULTS.level;
     if (!Array.isArray(out.seen)) out.seen = [];
     return out;
   } catch { return { ...DEFAULTS, seen: [] }; }

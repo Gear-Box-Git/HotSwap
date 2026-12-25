@@ -1,6 +1,6 @@
 // Keyboard, mouse, gamepad and touch, turned into one input object per pilot.
 // The aiming maths and the held/stale bookkeeping are pure so node can test them.
-import { DT } from './config.js';
+import { BODY, DT } from './config.js';
 import { angleDiff, lineBlocked } from './sim.js';
 
 export const KEYS = {
@@ -28,6 +28,20 @@ const TURN_RATE = 22; // rad/s, for aim without a pointing device
 export function assignPads(mode, count) {
   if (mode === 'solo') return [count ? 0 : -1, -1];
   return count >= 2 ? [0, 1] : [-1, count ? 0 : -1];
+}
+
+/**
+ * Seats during a match hold gamepad indices. A pad keeps its player when another
+ * comes or goes; a new pad only takes a seat that is empty or whose pad is gone.
+ */
+export function claimSeats(seats, present) {
+  const out = [...seats];
+  for (const index of present) {
+    if (out.includes(index)) continue;
+    const free = [1, 0].find((i) => out[i] < 0 || !present.includes(out[i]));
+    if (free !== undefined) out[free] = index;
+  }
+  return out;
 }
 
 /** Radial deadzone, rescaled so movement still starts from zero. */
@@ -99,8 +113,10 @@ export function bufferFreeze(mem, name, held, phase) {
   const m = (mem[name] ??= { raw: false, out: false, want: false });
   const pressed = held && !m.raw;
   m.raw = held;
+  const crossed = phase === 'swapping' && m.phase === 'live' && m.edge; // pressed on the swap tick itself
+  m.phase = phase; m.edge = pressed;
   if (phase === 'swapping') {
-    if (pressed) m.want = true;
+    if (pressed || crossed) m.want = true;
     m.out = m.out && held && !pressed && !m.want;
     return m.out;
   }
@@ -123,7 +139,7 @@ export function createInput(canvas, renderer) {
   const keys = createHeld(), mouse = createHeld();
   const pointer = { x: 0, y: 0, seen: false };
   const padHeld = new Map(); // gamepad index -> held
-  const pads = { list: [] };
+  const pads = { list: [], seats: [-1, -1] };
   let mem = [{}, {}];
 
   const used = new Set();
@@ -158,6 +174,18 @@ export function createInput(canvas, renderer) {
     makeButton('mine', 'Mine', '<circle cx="16" cy="16" r="9" fill="currentColor"/><path d="M16 2v28M2 16h28M6 6l20 20M26 6L6 26" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="16" cy="16" r="3.5" fill="#ffe066"/>'),
   ];
   const touchHeld = createHeld();
+  /** The buttons say whether they will do anything: mines held, dash recharging. */
+  function showStock(state, pilot) {
+    const p = state.pilots[pilot];
+    const dash = Math.ceil((state.bodies[p.body].dashCd / BODY.dashCooldown) * 20) * 5;
+    for (const [b, empty, text] of [[buttons[0], dash, 'Dash'], [buttons[1], p.charges ? 0 : 100, `Mine ${p.charges}`]]) {
+      if (b.empty === empty && b.text === text) continue;
+      b.empty = empty; b.text = text;
+      b.el.style.setProperty('--empty', `${empty}%`);
+      b.el.classList.toggle('spent', empty > 0);
+      b.el.lastChild.textContent = text;
+    }
+  }
 
   function setDevice(d) {
     if (device === d) return;
@@ -209,7 +237,10 @@ export function createInput(canvas, renderer) {
       if (KEYS.solo[0].fire.includes(e.code)) aimBy = 'keys';
     }
   });
-  on(window, 'keyup', (e) => keys.release(e.code));
+  on(window, 'keyup', (e) => {
+    keys.release(e.code);
+    if (e.key === 'Meta') keys.clear(); // macOS sends no keyup for keys let go while Cmd is down
+  });
   on(window, 'blur', clearAll);
 
   // A second mouse button does not raise its own pointerdown, so read the bitmask.
@@ -311,7 +342,8 @@ export function createInput(canvas, renderer) {
     fire = keys.any(k.fire); dash = keys.any(k.dash); mine = keys.any(k.mine);
     let direct = null; // an explicit aim, from whichever device gives one
 
-    const pad = pads.list[assignPads(mode, pads.list.length)[mode === 'solo' ? 0 : pilot]];
+    if (mode === 'versus') pads.seats = claimSeats(pads.seats, pads.list.map((p) => p.index));
+    const pad = mode === 'solo' ? pads.list[0] : pads.list.find((p) => p.index === pads.seats[pilot]);
     if (pad) {
       const h = padHeld.get(pad.index);
       const l = stick(pad.axes[0], pad.axes[1]), r = stick(pad.axes[2], pad.axes[3], 0.3);
@@ -325,6 +357,7 @@ export function createInput(canvas, renderer) {
     }
 
     if (mode === 'solo') {
+      if (device === 'touch') showStock(state, pilot);
       const { left, right } = sticks;
       if (left.id !== null) {
         const l = stick(left.x, left.y, 0.12);
@@ -364,7 +397,12 @@ export function createInput(canvas, renderer) {
     read,
     pads: readPads,
     clear: clearAll,
-    setMode(next) { mode = next; mem = [{}, {}]; syncOverlay(); },
+    setMode(next) {
+      mode = next; mem = [{}, {}];
+      const list = readPads();
+      pads.seats = assignPads(mode, list.length).map((i) => list[i]?.index ?? -1);
+      syncOverlay();
+    },
     /** Only an active game captures keys, clicks and touches. */
     setActive(next) { active = next; this.reset(); syncOverlay(); },
     preferTouch() { setDevice('touch'); aimBy = 'touch'; },

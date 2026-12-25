@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMatch, step, angleDiff } from '../src/sim.js';
-import { assignPads, assistAim, bufferFreeze, createHeld, KEYS, stick } from '../src/input.js';
+import { assignPads, assistAim, bufferFreeze, claimSeats, createHeld, KEYS, stick } from '../src/input.js';
 
 const deg = (d) => (d * Math.PI) / 180;
 const close = (a, b, msg) => assert.ok(Math.abs(angleDiff(a, b)) < 0.02, msg ?? `${a} vs ${b}`);
@@ -77,9 +77,23 @@ test('a dash pressed during the swap freeze goes off on the first live tick', ()
 
 test('a dash held since before the swap does not fire again after it', () => {
   const mem = {};
-  assert.equal(bufferFreeze(mem, 'dash', true, 'live'), true);
-  assert.equal(bufferFreeze(mem, 'dash', true, 'swapping'), true);
-  assert.equal(bufferFreeze(mem, 'dash', true, 'live'), true);
+  for (const phase of ['live', 'live', 'swapping', 'swapping', 'live']) assert.equal(bufferFreeze(mem, 'dash', true, phase), true);
+});
+
+test('a tap on the swap tick itself is kept for the first live tick', () => {
+  const mem = {};
+  bufferFreeze(mem, 'dash', false, 'live');
+  bufferFreeze(mem, 'dash', true, 'live'); // the sim spends this tick on the swap
+  assert.equal(bufferFreeze(mem, 'dash', false, 'swapping'), false);
+  assert.equal(bufferFreeze(mem, 'dash', false, 'live'), true);
+  assert.equal(bufferFreeze(mem, 'dash', false, 'live'), false);
+});
+
+test('gamepads keep their player when another comes or goes', () => {
+  assert.deepEqual(claimSeats([0, 1], [0]), [0, 1]);
+  assert.deepEqual(claimSeats([0, 1], [0, 2]), [0, 2]);
+  assert.deepEqual(claimSeats([-1, 0], [0, 1]), [1, 0]);
+  assert.deepEqual(claimSeats([-1, -1], [3]), [-1, 3]);
 });
 
 test('gamepads: one is player 2 in versus, two are one each', () => {

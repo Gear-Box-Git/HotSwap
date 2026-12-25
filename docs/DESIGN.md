@@ -11,7 +11,8 @@ the two players trade bodies, health and position included. First to 3 rounds.
 - Gun damage earns mines (max 3 held). So: wreck them early to earn mines, plant
   them around yourself late, swap, and the opponent wakes up inside your trap.
 - A body's dash cooldown travels with it. Burn it just before the swap and the
-  opponent cannot dash out.
+  opponent cannot dash out. Dash first, then plant: a dash after planting carries
+  the body out of its own trap.
 - Shoot an enemy mine to clear it. After five swaps: meltdown, both bodies burn
   and swaps come every 5 seconds, so no round stalls.
 
