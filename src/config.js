@@ -20,11 +20,11 @@ export const BODY = {
   dashSpeed: 900, dashTime: 0.16, dashCooldown: 1.8,
 };
 
-export const GUN = { damage: 7, cooldown: 0.19, speed: 640, r: 6, life: 1.7, bounces: 1, knock: 60 };
+export const GUN = { damage: 5, cooldown: 0.28, speed: 640, r: 6, life: 1.7, bounces: 1, knock: 60 };
 
 export const MINE = {
-  damage: 30, r: 15, arm: 0.5, trigger: 58, fuse: 0.42, blast: 96,
+  damage: 26, r: 15, arm: 0.5, trigger: 58, fuse: 0.42, blast: 118,
   maxOwned: 5,
   startCharges: 1, maxCharges: 3, chargePerSwap: 1,
-  damagePerCharge: 21,   // damage a pilot must deal to earn one more mine
+  damagePerCharge: 18,   // damage a pilot must deal to earn one more mine
 };

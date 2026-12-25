@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hot Swap</title>
+<meta name="claude:search" content="Hot Swap is a one-on-one top-down arena shooter you play in the browser, against the computer or with a friend on the same device. You move, shoot, dash and drop mines, and every 10 seconds the two players trade bodies, health and position included. The trick is to plant mines at your own feet, so your opponent wakes up in your trap after the swap. It looks like a bold printed poster: a fired-clay red arena, thick ink outlines, and little robots in butter yellow and ice blue.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a0f14">
+<meta name="description" content="A one-on-one arena duel where the players trade bodies every 10 seconds.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23b5402c'/%3E%3Cg stroke='%232a0f14' stroke-width='5' stroke-linejoin='round'%3E%3Ccircle cx='23' cy='24' r='14' fill='%23ffe066'/%3E%3Cpath d='M42 23l17 17-17 17-17-17z' fill='%237fe3ff'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik+Mono+One&amp;family=Rubik:wght@500;700&amp;display=swap">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" tabindex="-1" aria-label="Hot Swap arena"></canvas>
+</div>
+<div id="tip" role="status"></div>
+<p id="turn">
+  <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="3" y="4" width="13" height="22" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><path d="M21 8a11 11 0 0 1 7 10M31 14l-3 5-5-3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  Turn your phone for a bigger arena
+</p>
+<button id="pause" class="icon-button" type="button" data-do="pause" aria-label="Pause" hidden>
+  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 3h5v18H5zM14 3h5v18h-5z" fill="currentColor"/></svg>
+</button>
+
+<main id="title">
+  <h1 id="logo"><span class="sr">Hot Swap</span></h1>
+  <nav class="menu" aria-label="Main menu">
+    <div class="solo">
+      <button class="button primary" type="button" data-do="solo" data-first>Play vs computer</button>
+      <fieldset class="levels">
+        <legend class="sr">Computer difficulty</legend>
+        <label><input type="radio" name="level" value="easy"><span>Easy</span></label>
+        <label><input type="radio" name="level" value="normal" checked><span>Normal</span></label>
+        <label><input type="radio" name="level" value="hard"><span>Hard</span></label>
+      </fieldset>
+    </div>
+    <button class="button second" type="button" data-do="versus">2 players on this device</button>
+    <div class="pair">
+      <button class="button quiet" type="button" data-do="howto">How to play</button>
+      <button class="button quiet" type="button" data-do="settings">Settings</button>
+    </div>
+  </nav>
+</main>
+
+<dialog id="howto" class="card wide" aria-labelledby="howto-title">
+  <header><h2 id="howto-title">How to play</h2></header>
+  <div class="scroll">
+    <p class="lead">You and your opponent trade bodies every 10 seconds. Position and health go with the body. Your colour, score and mines stay yours.</p>
+    <ol class="steps">
+      <li><canvas data-scene="plant" role="img" aria-label="Yellow drops a mine under its own feet as the swap timer reaches 2"></canvas><h3>Plant</h3><p>Your own mines can’t hurt you. Drop one at your feet just before the swap.</p></li>
+      <li><canvas data-scene="swap" role="img" aria-label="The two pilots cross over into each other’s bodies"></canvas><h3>Swap</h3><p>Now you’re in their body, and they’re standing on your mine.</p></li>
+      <li><canvas data-scene="boom" role="img" aria-label="The mine goes off under blue"></canvas><h3>Boom</h3><p>They have a moment to dash out. If they already used that dash, bad luck.</p></li>
+    </ol>
+    <ul class="facts">
+      <li>Hits earn you more mines, up to three.</li>
+      <li>Woke up in a trap? Dash straight away.</li>
+      <li>Shoot a mine to clear it from a distance.</li>
+      <li>First to three rounds wins.</li>
+    </ul>
+    <h3 class="rule">Controls</h3>
+    <div class="controls">
+      <table><caption>Keyboard and mouse</caption>
+        <tr><th scope="row">Move</th><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</td></tr>
+        <tr><th scope="row">Aim, fire</th><td>Mouse, or hold <kbd>F</kbd></td></tr>
+        <tr><th scope="row">Dash</th><td><kbd>Space</kbd></td></tr>
+        <tr><th scope="row">Mine</th><td><kbd>E</kbd> or right click</td></tr>
+        <tr><th scope="row">Pause</th><td><kbd>Esc</kbd></td></tr>
+      </table>
+      <table><caption>Gamepad</caption>
+        <tr><th scope="row">Move</th><td>Left stick</td></tr>
+        <tr><th scope="row">Aim, fire</th><td>Right stick, <kbd>RT</kbd></td></tr>
+        <tr><th scope="row">Dash</th><td><kbd>A</kbd> or <kbd>LT</kbd></td></tr>
+        <tr><th scope="row">Mine</th><td><kbd>X</kbd> or <kbd>LB</kbd></td></tr>
+        <tr><th scope="row">Pause</th><td><kbd>Start</kbd></td></tr>
+      </table>
+      <table><caption>Touch</caption>
+        <tr><th scope="row">Move</th><td>Left thumb</td></tr>
+        <tr><th scope="row">Aim, fire</th><td>Right thumb, push out to fire</td></tr>
+        <tr><th scope="row">Dash, mine</th><td>Buttons on the right</td></tr>
+      </table>
+    </div>
+  </div>
+  <footer><button class="button primary" type="button" data-do="back" data-first>Got it</button></footer>
+</dialog>
+
+<dialog id="settings" class="card" aria-labelledby="settings-title">
+  <header><h2 id="settings-title">Settings</h2></header>
+  <div class="scroll">
+    <label class="row"><span>Sound effects</span><input id="set-sfx" type="range" min="0" max="100" step="5" data-first></label>
+    <label class="row"><span>Music</span><input id="set-music" type="range" min="0" max="100" step="5"></label>
+    <label class="row"><span>Screen shake</span><input id="set-shake" type="checkbox" role="switch"></label>
+    <label class="row"><span>Reduced motion</span><input id="set-motion" type="checkbox" role="switch"></label>
+    <label class="row"><span>Tips while playing</span><input id="set-tips" type="checkbox" role="switch"></label>
+  </div>
+  <footer><button class="button primary" type="button" data-do="back">Done</button></footer>
+</dialog>
+
+<dialog id="versus" class="card wide" aria-labelledby="versus-title">
+  <header><h2 id="versus-title">2 players</h2></header>
+  <div class="scroll">
+    <div class="duo">
+      <section class="side p0"><h3>Player 1</h3>
+        <dl>
+          <div><dt>Move</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dd></div>
+          <div><dt>Fire</dt><dd><kbd>F</kbd></dd></div>
+          <div><dt>Mine</dt><dd><kbd>G</kbd></dd></div>
+          <div><dt>Dash</dt><dd><kbd>H</kbd> or left <kbd>Shift</kbd></dd></div>
+        </dl>
+      </section>
+      <section class="side p1"><h3>Player 2</h3>
+        <dl>
+          <div><dt>Move</dt><dd>Arrow keys</dd></div>
+          <div><dt>Fire</dt><dd><kbd>,</kbd> or numpad <kbd>1</kbd></dd></div>
+          <div><dt>Mine</dt><dd><kbd>.</kbd> or numpad <kbd>2</kbd></dd></div>
+          <div><dt>Dash</dt><dd><kbd>/</kbd> or numpad <kbd>3</kbd></dd></div>
+        </dl>
+      </section>
+    </div>
+    <p class="note touch-only">On a phone or tablet, two players need a keyboard or gamepads.</p>
+    <p class="note">You aim where you move. Hold fire to keep your aim while you strafe.</p>
+    <p class="note" id="pad-note" aria-live="polite">Gamepads work too: one is player 2, two are one each.</p>
+  </div>
+  <footer>
+    <button class="button quiet" type="button" data-do="back">Back</button>
+    <button class="button primary" type="button" data-do="duel" data-first>Start</button>
+  </footer>
+</dialog>
+
+<dialog id="paused" class="card" aria-labelledby="paused-title">
+  <header><h2 id="paused-title">Paused</h2></header>
+  <div class="stack">
+    <button class="button primary" type="button" data-do="resume" data-first>Resume</button>
+    <button class="button quiet" type="button" data-do="rematch">Restart match</button>
+    <div class="pair">
+      <button class="button quiet" type="button" data-do="howto">How to play</button>
+      <button class="button quiet" type="button" data-do="settings">Settings</button>
+    </div>
+    <button class="button quiet" type="button" data-do="menu">Main menu</button>
+  </div>
+</dialog>
+
+<dialog id="over" class="card" aria-labelledby="over-title">
+  <header><h2 id="over-title">You win</h2></header>
+  <div class="scroll">
+    <p id="over-score"></p>
+    <table class="stats">
+      <thead><tr><th scope="col" class="p0" id="over-n0"></th><td></td><th scope="col" class="p1" id="over-n1"></th></tr></thead>
+      <tbody id="over-stats"></tbody>
+    </table>
+  </div>
+  <footer>
+    <button class="button quiet" type="button" data-do="menu">Main menu</button>
+    <button class="button primary" type="button" data-do="rematch" data-first>Rematch</button>
+  </footer>
+</dialog>
+
+<noscript>Hot Swap needs JavaScript to run.</noscript>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
