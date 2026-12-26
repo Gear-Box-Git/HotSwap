@@ -9,7 +9,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1 # first line to support this repository's SHA-256 commits
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -17,7 +17,7 @@ jobs:
   windows-app:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1 # first line to support this repository's SHA-256 commits
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
